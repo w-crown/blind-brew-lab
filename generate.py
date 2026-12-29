@@ -4,6 +4,7 @@ import argparse, datetime, hashlib, html, json, os, pathlib, shutil, sys
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from urllib.parse import quote, urlencode
+from insight import markup, evidence
 ROOT=pathlib.Path(__file__).resolve().parent
 BASE="https://www.genrank.com/api/v2"
 WEB="https://www.genrank.com/ko-kr"
@@ -90,7 +91,7 @@ def source(kind,slug):
 def build(data,out):
     out.mkdir(parents=True,exist_ok=True)
     demo_mode=data["mode"]=="demo"
-    for n in ["style.css","app.js","logic.js","share.png"]:shutil.copyfile(ROOT/"src"/n,out/n)
+    for n in ["style.css","app.js","logic.js","v2.js","share.png"]:shutil.copyfile(ROOT/"src"/n,out/n)
     stamp=("가상 데이터 · 실제 API 미연계" if demo_mode else f"측정 주 {data['week']} · GenRank.com {data['methodology']}")
     question_links="".join(f'<li><a href="questions/{ESC(q["slug"])}/index.html">{ESC(q["text"])}</a> <small>{len(q["models"])}개 응답</small></li>' for q in data["questions"])
     body=f'''
@@ -101,13 +102,18 @@ def build(data,out):
 <section id="kit" class="workspace" hidden></section><section id="test" class="workspace" hidden></section>
 <section class="method"><details><summary>선정 방식과 데이터를 직접 확인하기</summary><p>각 질문에서 정상 응답한 AI 모델을 한 칸으로 계산합니다. 가격·구매 가능 여부는 사용자 입력만 반영하며, 같은 종류인지 사람이 확인합니다. 가능한 조합 중 서로 다른 응답 칸을 가장 넓게 포함하는 묶음을 찾습니다. AI 언급 수가 많은 단순 후보 묶음과 비교하며, 품질의 예측값은 계산하지 않습니다.</p><p>가상 모드는 실제 데이터를 쓰지 않습니다. 실데이터 모드는 공식 API의 완료된 한국어 측정 주차만 사용하며, 질문 응답 중 속성·원문은 공개 재배포하지 않습니다. 각 후보와 질문의 원출처를 연결합니다.</p><ul>{question_links}</ul><a href="https://www.genrank.com/data">API 및 방법론</a></details></section></main>
 '''
-    (out/"index.html").write_text(page("블라인드 커피 비교 실험","AI 추천의 후보 폭과 예산에 맞는 블라인드 테이스팅 계획, 라벨·평가표와 결과.",body,demo_mode=demo_mode,script=f'<script type="application/json" id="dataset">{safe_json(data)}</script><script src="logic.js"></script><script src="app.js"></script>'))
+    start=body.index("<main>"); tail=body.index('<p class="status',start)
+    default=next((q for q in data["questions"] if q["slug"]=="food-coffee-best-bean-coffee"),data["questions"][0])
+    body="<main>"+markup(data,default)+body[tail:]
+    body=body.replace('<section class="workspace" id="setup">','<section class="workspace" id="setup"><p class="eyebrow">준비 단계 / LAB WORKBENCH</p><p id="resume-status" class="fine" role="status"></p>')
+    (out/"index.html").write_text(page("블라인드 커피 비교 실험","AI 추천의 후보 폭과 예산에 맞는 블라인드 테이스팅 계획, 라벨·평가표와 결과.",body,demo_mode=demo_mode,script=f'<script type="application/json" id="dataset">{safe_json(data)}</script><script src="logic.js"></script><script src="app.js"></script><script src="v2.js"></script>'))
     for q in data["questions"]:
         folder=out/"questions"/q["slug"];folder.mkdir(parents=True,exist_ok=True)
         title=q["text"]
         content=f'<main class="detail"><p class="eyebrow">{ESC(stamp)}</p><h1>{ESC(title)}</h1><p>한잔판정은 이 질문의 응답들을 같은 형식의 샘플 후보를 고르는 실험의 입력으로만 사용합니다.</p>'
         if not demo_mode:content+=f'<p><a href="{source("q",q["slug"])}">출처: GenRank.com 질문 원문</a></p>'
-        content+='<p>정상 응답 모델 수: '+str(len(q["models"]))+'</p><a class="button" href="../../index.html">비교 실험 만들기</a></main>'
+        ev=evidence(data,q); content+=f'<p>정상 응답 모델: {len(q["models"])}개 · 후보 {ev["total"]}개 중 {ev["single"]}개가 한 모델에만 등장 · 전체 공통 후보 {ev["common"]}개. AI 언급은 맛이나 품질을 보증하지 않습니다.</p>'
+        content+='<a class="button" href="../../index.html">비교 실험 만들기</a></main>'
         (folder/"index.html").write_text(page(title,title+" 블라인드 실험 근거",content,"../../",demo_mode))
     # Live brand pages only for entities that appear in this narrow set. The page contains
     # a method explanation and links, not another ranking or full raw data dump.
