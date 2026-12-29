@@ -80,12 +80,16 @@ def demo():
 def safe_json(obj):
     return json.dumps(obj,ensure_ascii=False,separators=(",",":")).replace("<","\\u003c").replace(">","\\u003e").replace("&","\\u0026")
 
+def asset(name):
+    """Content-address asset URLs so old browser/CDN cache cannot mix releases."""
+    return name+"?v="+hashlib.sha256((ROOT/"src"/name).read_bytes()).hexdigest()[:12]
+
 def page(title,description,body,prefix="",demo_mode=False,script=""):
     return f'''<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
 <title>{ESC(title)} · 한잔판정</title><meta name="description" content="{ESC(description)}"><meta property="og:title" content="{ESC(title)} · 한잔판정"><meta property="og:description" content="{ESC(description)}"><meta property="og:image" content="{prefix}share.png">
 {"<meta name='robots' content='noindex,nofollow'>" if demo_mode else ""}
-<link rel="stylesheet" href="{prefix}style.css"></head><body><header><a class="logo" href="{prefix}index.html">한잔판정<i> .</i></a><span class="edition">BLIND BREW LAB</span></header>{body}<footer><span>한잔판정 · 이름보다 실제 한 잔.</span><span>출처: <a href="{WEB}/c/products-food-coffee" rel="noopener">GenRank.com</a> | 독립 비교 실험 도구</span></footer>{script}</body></html>'''
+<link rel="stylesheet" href="{prefix}{asset("style.css")}"></head><body><header><a class="logo" href="{prefix}index.html">한잔판정<i> .</i></a><span class="edition">BLIND BREW LAB</span></header>{body}<footer><span>한잔판정 · 이름보다 실제 한 잔.</span><span>출처: <a href="{WEB}/c/products-food-coffee" rel="noopener">GenRank.com</a> | 독립 비교 실험 도구</span></footer>{script}</body></html>'''
 def source(kind,slug):
     return WEB+"/"+kind+"/"+quote(slug,safe="")
 def build(data,out):
@@ -106,7 +110,7 @@ def build(data,out):
     default=next((q for q in data["questions"] if q["slug"]=="food-coffee-best-bean-coffee"),data["questions"][0])
     body="<main>"+markup(data,default)+body[tail:]
     body=body.replace('<section class="workspace" id="setup">','<section class="workspace" id="setup"><p class="eyebrow">준비 단계 / LAB WORKBENCH</p><p id="resume-status" class="fine" role="status"></p>')
-    (out/"index.html").write_text(page("블라인드 커피 비교 실험","AI 추천의 후보 폭과 예산에 맞는 블라인드 테이스팅 계획, 라벨·평가표와 결과.",body,demo_mode=demo_mode,script=f'<script type="application/json" id="dataset">{safe_json(data)}</script><script src="logic.js"></script><script src="app.js"></script><script src="v2.js"></script>'))
+    (out/"index.html").write_text(page("블라인드 커피 비교 실험","AI 추천의 후보 폭과 예산에 맞는 블라인드 테이스팅 계획, 라벨·평가표와 결과.",body,demo_mode=demo_mode,script=f'<script type="application/json" id="dataset">{safe_json(data)}</script><script src="{asset("logic.js")}"></script><script src="{asset("app.js")}"></script><script src="{asset("v2.js")}"></script>'))
     for q in data["questions"]:
         folder=out/"questions"/q["slug"];folder.mkdir(parents=True,exist_ok=True)
         title=q["text"]
