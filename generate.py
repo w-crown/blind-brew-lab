@@ -5,6 +5,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from urllib.parse import quote, urlencode
 from insight import markup, evidence
+from lab import landing
+from historical import public_observation, prior_snapshot
 ROOT=pathlib.Path(__file__).resolve().parent
 BASE="https://www.genrank.com/api/v2"
 WEB="https://www.genrank.com/ko-kr"
@@ -64,7 +66,9 @@ def load_live(client):
     if not complete:raise RuntimeError("No completed Korean national measurement")
     week=complete[-1]
     results=[client.get("/questions/"+quote(q["slug"],safe="")+"/results",week=week) for q in CONFIG]
-    return normalize(results,week,"live")
+    data=normalize(results,week,"live")
+    data["api_previous"]=prior_snapshot(client,data,results,complete)
+    return data
 
 def demo():
     # No GenRank values in fixture. Fictional names, deliberately different mentions,
@@ -94,23 +98,23 @@ def source(kind,slug):
     return WEB+"/"+kind+"/"+quote(slug,safe="")
 def build(data,out):
     out.mkdir(parents=True,exist_ok=True)
+    data=dict(data)
+    if data["mode"]=="live":
+        data["public_rank_history"]=public_observation(data)
+        data.setdefault("api_previous",{"kind":"official_api_previous_week","slug":"food-coffee-best-bean-coffee","status":"unavailable","reason":"이전 주 API 원본 미확보 (공식 공개 에디션 순위 별도 확인)"})
     demo_mode=data["mode"]=="demo"
-    for n in ["style.css","app.js","logic.js","v2.js","share.png"]:shutil.copyfile(ROOT/"src"/n,out/n)
+    for n in ["style.css","app.js","logic.js","v2.js","lab.js","lab.css","lab_logic.js","group_logic.js","ballot.js","share.png"]:shutil.copyfile(ROOT/"src"/n,out/n)
     stamp=("가상 데이터 · 실제 API 미연계" if demo_mode else f"측정 주 {data['week']} · GenRank.com {data['methodology']}")
     question_links="".join(f'<li><a href="questions/{ESC(q["slug"])}/index.html">{ESC(q["text"])}</a> <small>{len(q["models"])}개 응답</small></li>' for q in data["questions"])
-    body=f'''
-<main><section class="hero"><div><p class="eyebrow">MY COFFEE · COMPARISON KIT</p><h1>이름을 가리고,<br>맛으로 고르세요.</h1><p class="lead">AI 추천에서 한쪽에 치우치지 않는 샘플 묶음을 찾고, 같은 조건으로 블라인드 테이스팅을 진행하세요.</p><a class="button" href="#setup">비교 실험 만들기 ↓</a></div><div class="hero-art"><svg viewBox="0 0 360 300" aria-hidden="true"><defs><pattern id="p" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#b39160"/></pattern></defs><circle cx="190" cy="137" r="126" fill="url(#p)"/><g transform="translate(40 88) rotate(-12)"><rect x="0" y="0" width="92" height="120" rx="8" fill="#f2e6cf" stroke="#2e251d" stroke-width="3"/><ellipse cx="46" cy="13" rx="46" ry="23" fill="#e9d6ac" stroke="#2e251d" stroke-width="3"/><ellipse cx="46" cy="13" rx="35" ry="14" fill="#5d3c25"/><text x="46" y="82" text-anchor="middle" fill="#392a18" font-size="39" font-family="serif">A</text></g><g transform="translate(139 72) rotate(3)"><rect x="0" y="0" width="92" height="120" rx="8" fill="#f2e6cf" stroke="#2e251d" stroke-width="3"/><ellipse cx="46" cy="13" rx="46" ry="23" fill="#e9d6ac" stroke="#2e251d" stroke-width="3"/><ellipse cx="46" cy="13" rx="35" ry="14" fill="#5d3c25"/><text x="46" y="82" text-anchor="middle" fill="#392a18" font-size="39" font-family="serif">B</text></g><g transform="translate(233 90) rotate(12)"><rect x="0" y="0" width="92" height="120" rx="8" fill="#f2e6cf" stroke="#2e251d" stroke-width="3"/><ellipse cx="46" cy="13" rx="46" ry="23" fill="#e9d6ac" stroke="#2e251d" stroke-width="3"/><ellipse cx="46" cy="13" rx="35" ry="14" fill="#5d3c25"/><text x="46" y="82" text-anchor="middle" fill="#392a18" font-size="39" font-family="serif">C</text></g><path d="M43 254h282" stroke="#8e3428" stroke-width="2" stroke-dasharray="4 6"/><text x="184" y="274" text-anchor="middle" fill="#8e3428" font-family="serif" font-size="16">01 / TASTE BEFORE BRAND</text></svg></div></section>
-<p class="status {'mock' if demo_mode else ''}">{ESC(stamp)}. {"이 화면의 후보·응답 수는 모두 가상입니다." if demo_mode else "공식 API를 통해 읽은 주차별 응답입니다."} AI 언급은 품질·안전·판매 순위가 아닙니다.</p>
-<section class="workspace" id="setup"><div class="step-title"><span>01</span><div><h2>어떤 커피를 비교하나요?</h2><p>서로 비교할 수 있는 형식과 질문만 골라 주세요.</p></div></div><div class="form-row"><label>표본 종류 <select id="format"><option>원두</option><option>드립백</option><option>스틱</option><option>캡슐</option></select></label><label>샘플 수 <select id="count"><option>2</option><option selected>3</option><option>4</option></select></label><label>총 준비 예산 (원) <input id="budget" type="number" min="0" max="10000000" value="30000" inputmode="numeric"></label><label>평가자 수 <select id="judges"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label></div><div id="questions" class="question-list"></div><button id="find" class="button">질문별 후보 확인</button>
-<div id="candidates" hidden></div><div id="outcome" aria-live="polite"></div></section>
-<section id="kit" class="workspace" hidden></section><section id="test" class="workspace" hidden></section>
-<section class="method"><details><summary>선정 방식과 데이터를 직접 확인하기</summary><p>각 질문에서 정상 응답한 AI 모델을 한 칸으로 계산합니다. 가격·구매 가능 여부는 사용자 입력만 반영하며, 같은 종류인지 사람이 확인합니다. 가능한 조합 중 서로 다른 응답 칸을 가장 넓게 포함하는 묶음을 찾습니다. AI 언급 수가 많은 단순 후보 묶음과 비교하며, 품질의 예측값은 계산하지 않습니다.</p><p>가상 모드는 실제 데이터를 쓰지 않습니다. 실데이터 모드는 공식 API의 완료된 한국어 측정 주차만 사용하며, 질문 응답 중 속성·원문은 공개 재배포하지 않습니다. 각 후보와 질문의 원출처를 연결합니다.</p><ul>{question_links}</ul><a href="https://www.genrank.com/data">API 및 방법론</a></details></section></main>
-'''
-    start=body.index("<main>"); tail=body.index('<p class="status',start)
-    default=next((q for q in data["questions"] if q["slug"]=="food-coffee-best-bean-coffee"),data["questions"][0])
-    body="<main>"+markup(data,default)+body[tail:]
-    body=body.replace('<section class="workspace" id="setup">','<section class="workspace" id="setup"><p class="eyebrow">준비 단계 / LAB WORKBENCH</p><p id="resume-status" class="fine" role="status"></p>')
-    (out/"index.html").write_text(page("블라인드 커피 비교 실험","AI 추천의 후보 폭과 예산에 맞는 블라인드 테이스팅 계획, 라벨·평가표와 결과.",body,demo_mode=demo_mode,script=f'<script type="application/json" id="dataset">{safe_json(data)}</script><script src="{asset("logic.js")}"></script><script src="{asset("app.js")}"></script><script src="{asset("v2.js")}"></script>'))
+    body=landing(data)
+    scripts=f'<script type="application/json" id="dataset">{safe_json(data)}</script><script src="{asset("lab_logic.js")}"></script><script src="{asset("group_logic.js")}"></script><script src="{asset("lab.js")}"></script>'
+    home=page("블라인드 커피 입맛 실험실","GenRank AI 언급 가설을 봉인하고 두 잔을 블라인드로 직접 비교한 뒤 다음 입맛 실험을 설계합니다.",body,demo_mode=demo_mode,script=scripts)
+    home=home.replace("</head>",f'<link rel="stylesheet" href="{asset("lab.css")}"></head>')
+    (out/"index.html").write_text(home)
+    participant=page("모임 익명 투표","한잔판정 블라인드 모임 참가자용 A/B 투표 카드",'<main class="lab-shell participant-shell" id="participant"><h1>참가 링크 확인 중</h1><p>진행자가 보낸 링크로 익명 A/B 투표 카드를 사용할 수 있습니다.</p></main>',demo_mode=True,script=f'<script src="{asset("group_logic.js")}"></script><script src="{asset("ballot.js")}"></script>')
+    participant=participant.replace("</head>",f'<link rel="stylesheet" href="{asset("lab.css")}"></head>')
+    (out/"ballot.html").write_text(participant)
+
     for q in data["questions"]:
         folder=out/"questions"/q["slug"];folder.mkdir(parents=True,exist_ok=True)
         title=q["text"]
