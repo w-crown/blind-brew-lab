@@ -25,6 +25,7 @@ jobs:
         run: |
           python generate.py --demo --out demo_dist
           python tests/test_api.py
+          python tests/test_insight.py
           node tests/test_logic.cjs
           node tests/test_ui.cjs
       - name: Build verified live data only
