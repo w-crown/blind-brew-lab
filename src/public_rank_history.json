@@ -1,0 +1,19 @@
+{
+ "kind":"official_public_question_edition_rank",
+ "slug":"food-coffee-best-bean-coffee",
+ "language":"ko","scope":"national",
+ "source":"https://www.genrank.com/ko-kr/q/food-coffee-best-bean-coffee",
+ "methodology_source":"https://www.genrank.com/methodology",
+ "verified_on":"2026-12-29",
+ "latest_week":"2026-12-27",
+ "periods":["2026-12-06","2026-12-13","2026-12-20","2026-12-27"],
+ "editions":["2026-50","2026-51","2026-52","2026-53"],
+ "versions_note":"v7.0(12/6), v7.1(12/13), v7.2 공지(12/20 예정·v7.3으로 변경), v7.3(12/27). 모델·패널·가중치 불변 공지, 이전주 응답 원본 및 정확한 패널 직접 검증 없음.",
+ "metric_note":"한국 질문별 공개 에디션 순위는 직전 4주 집계 지표. 에디션 창이 겹치며 단일 주 모델 언급 수나 통계적으로 유의한 변화와 다릅니다.",
+ "observations":[
+  {"id":"95b567ab-34d1-4b2f-b2a5-2f2cd18cb6da","slug":"brazil-cerrado-coffee-bean","ranks":[1,1,1,1],"published_mentions":{"n":12,"N":24}},
+  {"id":"4aebf2a7-5f31-4a9d-926c-59d3284bf226","slug":"인도네시아-만델링","ranks":[6,7,7,2],"published_mentions":{"n":9,"N":24}},
+  {"id":"c68e3b6c-bcb5-4497-b075-42d83e93ce94","slug":"브라질-산토스","ranks":[3,6,3,3],"published_mentions":{"n":8,"N":24}},
+  {"id":"88e48270-d02d-47d5-a40e-8b42e1e5e998","slug":"과테말라-안티구아","ranks":[12,10,9,4],"published_mentions":{"n":8,"N":24}}
+ ]
+}
