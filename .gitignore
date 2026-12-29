@@ -1,0 +1,10 @@
+.cache/
+dist/
+demo_dist/
+.env
+*.zip
+*.mp4
+__pycache__/
+*.pyc
+tests/results.txt
+qa/
