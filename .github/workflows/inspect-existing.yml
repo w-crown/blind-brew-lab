@@ -53,7 +53,7 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           import os, json, re, hashlib, datetime, struct, zlib
-          root=Path(os.environ['ARTIFACT_ROOT'])
+          root=Path(os.environ['ARTIFACT_ROOT']) / 'fashion-api-verified-static-preview'
           p=root/'preview'; qa=root/'qa_static'
           names={'app.js','index.html','logic.js','robots.txt','style-board.svg','style.css','api-verification.json','sample-person.png','sample-garment.png','sample-woman.png','sample-jacket.png'}|{f'look-{sex}-{style}.jpg' for sex in ('man','woman') for style in ('base','denim','smart','winter')}
           assert p.is_dir() and qa.is_dir()
