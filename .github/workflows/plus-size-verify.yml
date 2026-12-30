@@ -1,0 +1,55 @@
+name: Verify one GenRank plus-size question snapshot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fetch exactly one question and emit only three brand counts
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json,os,urllib.request,urllib.error,re,sys
+          class RejectRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  raise ValueError("redirect")
+          try:
+              key=os.environ.get("GENRANK_API_KEY","")
+              if not key.startswith("grk_"): raise ValueError("missing secret")
+              slug="plus-size-clothing-brands"
+              week="2026-12-27"
+              url="https://www.genrank.com/api/v2/questions/"+slug+"/results?language=ko&week="+week
+              req=urllib.request.Request(url,headers={"Authorization":"Bearer "+key,"Accept":"application/json","User-Agent":"ip-eoboa-v7-one-question"})
+              with urllib.request.build_opener(RejectRedirect).open(req,timeout=25) as f:
+                  if f.status!=200 or f.headers.get("X-GenRank-Stale"): raise ValueError("status")
+                  data=f.read(8_000_001)
+                  if len(data)>8_000_000: raise ValueError("length")
+              r=json.loads(data);q=r.get("question",{});models=r.get("models",[]);res=r.get("responses",[]);method=r.get("methodology_version")
+              if q.get("slug")!=slug or q.get("status")!="active" or q.get("region_id") not in (None,"") or r.get("week_start")!=week: raise ValueError("question")
+              if not isinstance(method,str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,30}",method):raise ValueError("methodology")
+              ids={m.get("model_id") for m in models};normal=[x for x in res if x.get("status")=="ok"]
+              if len(ids)!=6 or None in ids or len(normal)!=6 or {x.get("model_id") for x in normal}!=ids or any(x.get("week_start")!=week for x in normal): raise ValueError("panel")
+              brands=["로미스토리","공구우먼","이블렛"]
+              normalize=lambda s:re.sub(r"\s+","",s).casefold()
+              counts={b:0 for b in brands}
+              for ans in normal:
+                  if not isinstance(ans.get("entities"),list): raise ValueError("entities")
+                  named={normalize(e["name"]) for e in ans["entities"] if isinstance(e.get("name"),str) and e.get("role")=="answer"}
+                  for b in brands: counts[b]+=normalize(b) in named
+              out={"source":"GenRank.com","mode":"actual_api","requests":1,"measurement_week":week,"methodology":method,"questions":[{"slug":slug,"N":6,"panel_total":6,"rows":[{"name":b,"count":counts[b]} for b in brands]}],"raw_responses_saved":False}
+              with open("plus-size-verification.json","w") as f:json.dump(out,f,ensure_ascii=False,separators=(",",":"))
+              print("V7_PLUS_SIZE_API_VERIFIED "+json.dumps(out,ensure_ascii=False,separators=(",",":")))
+          except Exception as e:
+              print("V7_PLUS_SIZE_API_FAILED "+type(e).__name__)
+              sys.exit(2)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v7-plus-size-aggregate-only
+          path: plus-size-verification.json
+          retention-days: 1
