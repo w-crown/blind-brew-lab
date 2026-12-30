@@ -1,0 +1,60 @@
+name: Verify fashion data only - no deploy
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Confirm authorized read-only GenRank verification
+        required: true
+        type: choice
+        default: NOT_ARMED
+        options:
+          - NOT_ARMED
+          - VERIFY_THREE_GETS
+permissions:
+  contents: read
+concurrency:
+  group: genrank-fashion-artifact
+  cancel-in-progress: false
+jobs:
+  proof:
+    if: github.run_attempt == 1 && inputs.confirmation == 'VERIFY_THREE_GETS'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and unpack isolated code
+        run: |
+          echo "05e7f9588d7f927f67834a687a2919b3a9d64fefc09ecf7f7fe55860acfcb5fb  fashion-verification-bundle.zip" | sha256sum -c -
+          unzip -q fashion-verification-bundle.zip -d fashion-preview
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install pillow playwright && python -m playwright install --with-deps chromium
+      - name: Offline contract tests
+        working-directory: fashion-preview
+        run: python tests/test_api.py && python tests/test_feed.py && node tests/test_logic.cjs
+      - name: Fetch three narrow reads and build static candidate - no deploy
+        working-directory: fashion-preview
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        run: python generate.py --api --public --out preview
+      - name: Validate artifact without key
+        working-directory: fashion-preview
+        run: python tests/verify_public_artifact.py preview
+      - name: Browser public static checks without key
+        working-directory: fashion-preview
+        run: python tests/browser_static.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ success() }}
+        with:
+          name: fashion-api-verified-static-preview
+          path: |
+            fashion-preview/preview/
+            fashion-preview/qa_static/
+          retention-days: 1
+          if-no-files-found: error
