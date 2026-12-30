@@ -1,0 +1,119 @@
+name: Inspect existing verified fashion artifact (no API, no deploy)
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Read existing artifact only
+        required: true
+        type: choice
+        default: NOT_ARMED
+        options:
+          - NOT_ARMED
+          - INSPECT_EXISTING
+permissions:
+  actions: read
+concurrency:
+  group: inspect-existing-fashion-artifact
+  cancel-in-progress: false
+jobs:
+  inspect:
+    if: github.repository == 'w-crown/blind-brew-lab' && inputs.confirmation == 'INSPECT_EXISTING'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check immutable artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          URL='https://api.github.com/repos/w-crown/blind-brew-lab/actions/artifacts/18210439057'
+          req=urllib.request.Request(URL,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'artifact-inspection'})
+          with urllib.request.urlopen(req,timeout=25) as r:
+              a=json.load(r)
+          assert a['id']==18210439057 and not a['expired']
+          assert a['name']=='fashion-api-verified-static-preview'
+          assert a['workflow_run']['id']==52678269472
+          assert a['workflow_run']['head_sha']=='0c52a59184eb1d251159728747a8d21364fc636d'
+          assert a['digest']=='sha256:3c7560fddaef26a0116b05293ea87f8decada3c58305b2a2857dfa58c46be857'
+          print('GITHUB_ARTIFACT_METADATA_MATCH id=18210439057 run=52678269472 digest='+a['digest']+' bytes='+str(a['size_in_bytes']))
+          PY
+      - name: Download exactly the existing artifact
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          repository: w-crown/blind-brew-lab
+          run-id: '52678269472'
+          artifact-ids: '18210439057'
+          path: ${{ runner.temp }}/fashion-existing
+      - name: Inspect narrow result and normalized file SHA-256
+        env:
+          ARTIFACT_ROOT: ${{ runner.temp }}/fashion-existing
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import os, json, re, hashlib, datetime, struct, zlib
+          root=Path(os.environ['ARTIFACT_ROOT'])
+          p=root/'preview'; qa=root/'qa_static'
+          names={'app.js','index.html','logic.js','robots.txt','style-board.svg','style.css','api-verification.json','sample-person.png','sample-garment.png','sample-woman.png','sample-jacket.png'}|{f'look-{sex}-{style}.jpg' for sex in ('man','woman') for style in ('base','denim','smart','winter')}
+          assert p.is_dir() and qa.is_dir()
+          assert {f.name for f in p.iterdir()}==names and all(f.is_file() and not f.is_symlink() for f in p.iterdir())
+          proof=json.loads((p/'api-verification.json').read_text())
+          html=(p/'index.html').read_text(); js=(p/'app.js').read_text()
+          assert proof['source']=='GenRank.com' and proof['mode']=='actual_api' and proof['requests']==3
+          assert proof['raw_responses_saved'] is False and proof['public_fitting_enabled'] is False
+          assert datetime.date.fromisoformat(proof['measurement_week']).weekday()==6
+          assert re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,31}',proof['methodology'])
+          expected=('clothing-brands-everyday-wear-ko','fashion-casual-transactional-general')
+          assert tuple(q['slug'] for q in proof['questions'])==expected
+          brands={'유니클로','무신사 스탠다드','SPAO','탑텐'}
+          rows=[]
+          for q in proof['questions']:
+              n=q['N']; total=q['panel_total']
+              assert type(n) is int and type(total) is int and 4<=n<=total<=30
+              assert len(q['rows'])==4 and {r['name'] for r in q['rows']}==brands
+              assert all(type(r['count']) is int and 0<=r['count']<=n for r in q['rows'])
+              assert 'https://www.genrank.com/ko-kr/q/'+q['slug'] in html
+              rows.append({'slug':q['slug'],'N':n,'panel_total':total,'rows':[{'name':r['name'],'count':r['count']} for r in q['rows']]})
+          d=json.loads(re.search(r'<script type="application/json" id="data">(.*?)</script>',html,re.S).group(1))
+          assert d['deployment_mode']=='public_static' and d['api']['status']=='verified'
+          assert d['api']['week']==proof['measurement_week'] and d['api']['methodology']==proof['methodology'] and d['api']['questions']==proof['questions']
+          assert 'id="local-vton"' not in html and 'id="vton-run"' not in html and '/vton/' not in js
+          assert 'Allow: /' in (p/'robots.txt').read_text() and 'noindex' not in html
+          forbidden=re.compile(rb'grk_[A-Za-z0-9_-]{10,}|tk_dev_v1_[A-Za-z0-9_-]{10,}|response_text')
+          for f in p.iterdir():
+              if f.suffix in ('.html','.js','.json','.txt','.css','.svg'):assert not forbidden.search(f.read_bytes()),'Potential secret/raw API response'
+          aggregate={'source':'GenRank.com','mode':'actual_api','requests':3,'measurement_week':proof['measurement_week'],'methodology':proof['methodology'],'questions':rows,'raw_responses_saved':False,'public_fitting_enabled':False}
+          print('NARROW_API_AGGREGATE='+json.dumps(aggregate,ensure_ascii=False,separators=(',',':')))
+          files=[]
+          for f in sorted(p.iterdir(),key=lambda x:x.name):
+              sha=hashlib.sha256(f.read_bytes()).hexdigest()
+              files.append(f'{sha}  {f.name}\n')
+              print('BUILD_FILE_SHA256 '+sha+' '+f.name)
+          print('BUILD_FILE_COUNT='+str(len(files)))
+          print('BUILD_TREE_SHA256='+hashlib.sha256(''.join(files).encode('utf-8')).hexdigest())
+          dims={320:740,360:800,390:844,1440:900}
+          scenes={'home','budget','styled','photo_upload','original','overlay_original','overlay','similar','static_limit','female_recommend'}
+          expected_png={f'v5_{w}_{s}.png' for w in dims for s in scenes}
+          assert {f.name for f in qa.iterdir()}==expected_png
+          def png_size(raw):
+              assert raw[:8]==b'\x89PNG\r\n\x1a\n'
+              off=8; wh=None; end=False
+              while off<len(raw):
+                  n=struct.unpack('>I',raw[off:off+4])[0]; kind=raw[off+4:off+8]; payload=raw[off+8:off+8+n]
+                  assert len(payload)==n and zlib.crc32(kind+payload)&0xffffffff==struct.unpack('>I',raw[off+8+n:off+12+n])[0]
+                  if kind==b'IHDR':wh=struct.unpack('>II',payload[:8])
+                  off+=12+n
+                  if kind==b'IEND':end=True;break
+              assert end and off==len(raw) and wh
+              return wh
+          for w,h in dims.items():
+              group=[]
+              for f in sorted(qa.glob(f'v5_{w}_*.png')):
+                  raw=f.read_bytes();assert png_size(raw)==(w,h)
+                  sha=hashlib.sha256(raw).hexdigest();group.append(f'{sha}  {f.name}\n')
+                  print(f'QA_SCREEN_SHA256 {sha} {w}x{h} {f.name}')
+              assert len(group)==len(scenes)
+              print(f'QA_VIEWPORT {w}x{h} count={len(group)} manifest_sha256={hashlib.sha256("".join(group).encode()).hexdigest()}')
+          print('INSPECTION_PASS no GenRank calls, no fitting calls, no publish')
+          PY
