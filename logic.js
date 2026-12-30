@@ -4,12 +4,15 @@ const fields=["type","fit","pattern","neck","fabric"],slots=["top","bottom","out
 function rgb(h){return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16))}
 function distance(a,b){if(!a||!b)return .5;const x=rgb(a),y=rgb(b);return Math.sqrt(x.reduce((n,v,i)=>n+(v-y[i])**2,0))/441.6729559}
 function compare(a,b){if(a.slot!==b.slot)return null;const known=fields.filter(k=>a[k]&&b[k]),match=known.filter(k=>a[k]===b[k]);const c=1-distance(a.hex,b.hex);return {score:(known.length?match.length/known.length:.25)*.75+c*.25,known,match,color:c}}
-function similar(anchor,items,budget,cheap=false){return items.filter(x=>x.id!==anchor.id&&x.slot===anchor.slot&&x.price<=budget&&(!cheap||!Number.isFinite(anchor.price)||x.price<anchor.price)).map(x=>({...x,match:compare(anchor,x)})).filter(x=>!anchor.type||x.type===anchor.type).sort((a,b)=>b.match.score-a.match.score||a.price-b.price||a.id.localeCompare(b.id))}
+function similar(anchor,items,budget,cheap=false){return items.filter(x=>!["discontinued","option-unverified"].includes(x.sale_status)&&x.id!==anchor.id&&x.slot===anchor.slot&&x.price<=budget&&(!cheap||!Number.isFinite(anchor.price)||x.price<anchor.price)).map(x=>({...x,match:compare(anchor,x)})).filter(x=>!anchor.type||x.type===anchor.type).sort((a,b)=>b.match.score-a.match.score||a.price-b.price||a.id.localeCompare(b.id))}
 function colorFit(a,b){const d=distance(a,b);return 1-Math.abs(d-.30)}
 function score(items,mood,hex,brandCounts,fitPref){let points=0;for(const x of items){points+=(x.mood||[]).includes(mood)?4:1;if(fitPref&&x.fit===fitPref)points+=3;points+=x.hex&&hex?colorFit(x.hex,hex)*2:0;points+=(brandCounts[x.brand]||0)*.10}for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++)points+=colorFit(items[i].hex,items[j].hex);return points}
+const sizeRanks=["XS","S","M","L","XL","2XL","3XL","4XL"];
+function sizeStatus(item,wanted){if(!wanted||wanted==="판매처 확인"||item.owned||item.anchor)return "not-requested";if(!item.sizes)return "unknown";const norm=x=>x.trim().toUpperCase().replace(/^XXXL$/,"3XL").replace(/^XXL$/,"2XL");const range=item.sizes.split(/[–—~-]/).map(norm),w=sizeRanks.indexOf(norm(wanted));if(range.length!==2||range.some(x=>!sizeRanks.includes(x))||w<0)return "unknown";return w>=sizeRanks.indexOf(range[0])&&w<=sizeRanks.indexOf(range[1])?"listed":"outside"}
+function garmentTradeoff(before,after){const known=["type","fit","neck","fabric","pattern"], labels={type:"의류 종류",fit:"핏",neck:"목 디자인",fabric:"재질",pattern:"패턴"};const differences=known.filter(k=>before[k]&&after[k]&&before[k]!==after[k]).map(k=>labels[k]+": "+before[k]+" → "+after[k]);const unknown=known.filter(k=>!before[k]||!after[k]).map(k=>labels[k]);return {sameType:!!before.type&&before.type===after.type, sameKnownFit:!!before.fit&&before.fit===after.fit, differences,unknown}}
 function outfits(catalog,opt){const {budget,mood,hex,anchor,owned={},outer=false,brandCounts={},fitPref=""}=opt;
  if(!Number.isFinite(budget)||budget<0)return [];
- const opts=slots.map(s=>{if(anchor?.slot===s)return [anchor];if(owned[s])return [{id:"owned-"+s,slot:s,name:"보유 "+({top:"상의",bottom:"하의",outer:"아우터"}[s]),price:0,hex:owned[s],owned:true,mood:[mood]}];return s==="outer"&&!outer?[null]:catalog.filter(x=>x.slot===s&&Number.isFinite(x.price))});
+ const opts=slots.map(s=>{if(anchor?.slot===s)return [anchor];if(owned[s])return [{id:"owned-"+s,slot:s,name:"보유 "+({top:"상의",bottom:"하의",outer:"아우터"}[s]),price:0,hex:owned[s],owned:true,mood:[mood]}];return s==="outer"&&!outer?[null]:catalog.filter(x=>!["discontinued","option-unverified"].includes(x.sale_status)&&x.slot===s&&Number.isFinite(x.price)&&sizeStatus(x,opt.sizes?.[s])!=="outside")});
  if(opts.some(x=>!x.length))return [];
  let rows=[];for(const a of opts[0])for(const b of opts[1])for(const c of opts[2]){const v=[a,b,c].filter(Boolean);if(v.some(x=>!Number.isFinite(x.price)))continue;if(v.some(x=>x.audience==="man")&&v.some(x=>x.audience==="woman"))continue;const total=v.reduce((n,x)=>n+x.price,0);if(total<=budget)rows.push({items:v,total,score:score(v,mood,hex,brandCounts,fitPref)})}
  return rows.sort((a,b)=>b.score-a.score||a.total-b.total||a.items.map(x=>x.id).join().localeCompare(b.items.map(x=>x.id).join()))
@@ -52,7 +55,10 @@ function comparePlans(data,catalog,opt,key,selected=null){
  const candidates=outfits(catalog,{...opt,brandCounts:base.context.counts});
  // Same slots, same other products, current situation tags, cheaper; no cross-classification changes.
  const fixedClass=r=>!cur||!cur.items.some(x=>x.audience==="man"||x.audience==="woman")||!r.items.some(x=>x.audience==="man"||x.audience==="woman")||cur.items.some(x=>(x.audience==="man"||x.audience==="woman")&&r.items.some(y=>y.audience===x.audience));
- const one=cur?candidates.filter(r=>r.total<cur.total&&strict(r)&&fixedClass(r)&&r.items.length===cur.items.length&&planDiff(cur,r).length===1).sort((a,b)=>a.total-b.total||b.score-a.score)[0]||null:null;
+ const cheaper=cur?candidates.filter(r=>r.total<cur.total&&strict(r)&&fixedClass(r)&&r.items.length===cur.items.length&&planDiff(cur,r).length===1).map(r=>{const x=planDiff(cur,r)[0];return {r,t:garmentTradeoff(x.before,x.after)}}).sort((a,b)=>a.r.total-b.r.total||b.r.score-a.r.score):[];
+ const same=cheaper.filter(x=>x.t.sameType).sort((a,b)=>Number(b.t.sameKnownFit)-Number(a.t.sameKnownFit)||a.r.total-b.r.total)[0];
+ const different=cheaper.find(x=>!x.t.sameType);
+ const one=same?.r||null, tradeoff=different?.r||null;
  const owned=[];
  for(const slot of ["top","bottom","outer"]){if(opt.owned?.[slot]||!cur?.items.some(x=>x.slot===slot&&x.price>0))continue;
   const x=cur.items.find(x=>x.slot===slot);
@@ -60,7 +66,7 @@ function comparePlans(data,catalog,opt,key,selected=null){
   const r={items:cur.items.map(y=>y.slot===slot?{...y,id:"owned-"+slot,name:"보유 "+({top:"상의",bottom:"하의",outer:"아우터"}[slot]),price:0,hex:y.hex,owned:true,brand:null,url:null}:y),total:cur.total-x.price,score:cur.score};
   owned.push({slot,amount:x.price,plan:r,source:x});
  }
- return {base,otherKey,other,cur,one,owned,changed:cur&&other.chosen?!sameItems(cur,other.chosen):false,baseContextChanged:base.chosen&&other.chosen?!sameItems(base.chosen,other.chosen):false};
+ return {base,otherKey,other,cur,one,tradeoff,owned,changed:cur&&other.chosen?!sameItems(cur,other.chosen):false,baseContextChanged:base.chosen&&other.chosen?!sameItems(base.chosen,other.chosen):false};
 }
-return {distance,compare,similar,outfits,alternate,safeURL,lookup,palette,recolor,brandContext,shoppingDecision,sameItems,planDiff,comparePlans}
+return {sizeStatus,garmentTradeoff,distance,compare,similar,outfits,alternate,safeURL,lookup,palette,recolor,brandContext,shoppingDecision,sameItems,planDiff,comparePlans}
 })();if(typeof module!=="undefined")module.exports=FitLogic;

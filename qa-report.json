@@ -1,72 +1,64 @@
 [
   {
     "viewport": 320,
-    "zero_input_recommendation_seconds": 0.439,
-    "sync_quick_detail_copy_csv": true,
-    "one_item_saving": 10000,
-    "local_plan_restore_delete": true,
-    "gap_9800": true,
-    "owned_bottom_total": 29900,
-    "question_only_case": [
-      79800,
-      69800
+    "zero_input_seconds": 0.336,
+    "same_type_absent_and_tradeoff": true,
+    "same_type_male_saving": 10000,
+    "clipboard_csv_provenance": true,
+    "save_restore_size_and_sku": true,
+    "verified_context_case": [
+      89800,
+      54800
     ],
-    "actual_fitting_size": true,
-    "local_photo": true,
+    "local_color_and_photo": true,
     "external_requests": 0,
     "js_errors": 0,
     "overflow": false
   },
   {
     "viewport": 360,
-    "zero_input_recommendation_seconds": 0.248,
-    "sync_quick_detail_copy_csv": true,
-    "one_item_saving": 10000,
-    "local_plan_restore_delete": true,
-    "gap_9800": true,
-    "owned_bottom_total": 29900,
-    "question_only_case": [
-      79800,
-      69800
+    "zero_input_seconds": 0.208,
+    "same_type_absent_and_tradeoff": true,
+    "same_type_male_saving": 10000,
+    "clipboard_csv_provenance": true,
+    "save_restore_size_and_sku": true,
+    "verified_context_case": [
+      89800,
+      54800
     ],
-    "actual_fitting_size": true,
-    "local_photo": true,
+    "local_color_and_photo": true,
     "external_requests": 0,
     "js_errors": 0,
     "overflow": false
   },
   {
     "viewport": 390,
-    "zero_input_recommendation_seconds": 0.42,
-    "sync_quick_detail_copy_csv": true,
-    "one_item_saving": 10000,
-    "local_plan_restore_delete": true,
-    "gap_9800": true,
-    "owned_bottom_total": 29900,
-    "question_only_case": [
-      79800,
-      69800
+    "zero_input_seconds": 0.311,
+    "same_type_absent_and_tradeoff": true,
+    "same_type_male_saving": 10000,
+    "clipboard_csv_provenance": true,
+    "save_restore_size_and_sku": true,
+    "verified_context_case": [
+      89800,
+      54800
     ],
-    "actual_fitting_size": true,
-    "local_photo": true,
+    "local_color_and_photo": true,
     "external_requests": 0,
     "js_errors": 0,
     "overflow": false
   },
   {
     "viewport": 1440,
-    "zero_input_recommendation_seconds": 0.306,
-    "sync_quick_detail_copy_csv": true,
-    "one_item_saving": 10000,
-    "local_plan_restore_delete": true,
-    "gap_9800": true,
-    "owned_bottom_total": 29900,
-    "question_only_case": [
-      79800,
-      69800
+    "zero_input_seconds": 0.254,
+    "same_type_absent_and_tradeoff": true,
+    "same_type_male_saving": 10000,
+    "clipboard_csv_provenance": true,
+    "save_restore_size_and_sku": true,
+    "verified_context_case": [
+      89800,
+      54800
     ],
-    "actual_fitting_size": true,
-    "local_photo": true,
+    "local_color_and_photo": true,
     "external_requests": 0,
     "js_errors": 0,
     "overflow": false
