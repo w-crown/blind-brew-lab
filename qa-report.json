@@ -1,0 +1,62 @@
+[
+  {
+    "viewport": 320,
+    "actual_genrank": true,
+    "budget_total": 69800,
+    "local_photo_palette": true,
+    "garment_only": true,
+    "similar": true,
+    "clear": true,
+    "lookbook_selection": true,
+    "real_fit_result_missing_explicit": true,
+    "external_requests": 0,
+    "generation_requests": 0,
+    "overflow": false,
+    "errors": 0
+  },
+  {
+    "viewport": 360,
+    "actual_genrank": true,
+    "budget_total": 69800,
+    "local_photo_palette": true,
+    "garment_only": true,
+    "similar": true,
+    "clear": true,
+    "lookbook_selection": true,
+    "real_fit_result_missing_explicit": true,
+    "external_requests": 0,
+    "generation_requests": 0,
+    "overflow": false,
+    "errors": 0
+  },
+  {
+    "viewport": 390,
+    "actual_genrank": true,
+    "budget_total": 69800,
+    "local_photo_palette": true,
+    "garment_only": true,
+    "similar": true,
+    "clear": true,
+    "lookbook_selection": true,
+    "real_fit_result_missing_explicit": true,
+    "external_requests": 0,
+    "generation_requests": 0,
+    "overflow": false,
+    "errors": 0
+  },
+  {
+    "viewport": 1440,
+    "actual_genrank": true,
+    "budget_total": 69800,
+    "local_photo_palette": true,
+    "garment_only": true,
+    "similar": true,
+    "clear": true,
+    "lookbook_selection": true,
+    "real_fit_result_missing_explicit": true,
+    "external_requests": 0,
+    "generation_requests": 0,
+    "overflow": false,
+    "errors": 0
+  }
+]
